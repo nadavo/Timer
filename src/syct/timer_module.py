@@ -1,4 +1,3 @@
-from math import floor
 from typing import Optional
 from time import localtime, strftime
 from timeit import default_timer
@@ -18,9 +17,15 @@ class Timer:
         name: str,
         log_level: int = logging.INFO,
         logger: Optional[logging.Logger] = None,
+        *,
+        precision: int = 2,
     ):
+        if precision < 0:
+            raise ValueError("precision must be non-negative")
+
         self.name = name
         self.log_level = log_level
+        self.precision = precision
         self.logger = self.init_logger(logger, log_level, name)
         self._start_time = self._start()
         self._end_time = None
@@ -36,31 +41,75 @@ class Timer:
         self.logger.log(msg=f"Started Timer for {self.name}", level=self.log_level)
         return default_timer()
 
+    @staticmethod
+    def format_duration(elapsed: float, precision: int = 2) -> str:
+        """Format a duration in seconds into a human-readable string."""
+        if precision < 0:
+            raise ValueError("precision must be non-negative")
+        elapsed = max(0.0, elapsed)
+
+        if elapsed < 0.001:
+            us = round(elapsed * 1_000_000.0, precision)
+            if us < 1000.0:
+                return f"{us:.{precision}f} µs"
+
+        if elapsed < 0.1:
+            ms = round(elapsed * 1000.0, precision)
+            if ms < 100.0:
+                return f"{ms:.{precision}f} ms"
+
+        if elapsed < 60.0:
+            secs = round(elapsed, precision)
+            if secs < 60.0:
+                sec_unit = "second" if (precision == 0 and secs == 1) else "seconds"
+                return f"{secs:.{precision}f} {sec_unit}"
+
+        if elapsed < 3600.0:
+            total_minutes, rem_secs = divmod(elapsed, 60.0)
+            minutes = int(total_minutes)
+            secs = round(rem_secs, precision)
+            if secs >= 60.0:
+                minutes += 1
+                secs = 0.0
+            if minutes < 60:
+                min_unit = "minute" if minutes == 1 else "minutes"
+                sec_unit = "second" if (precision == 0 and secs == 1) else "seconds"
+                return f"{minutes} {min_unit} and {secs:.{precision}f} {sec_unit}"
+
+        if elapsed < 86400.0:
+            total_hours, rem_secs = divmod(elapsed, 3600.0)
+            hours = int(total_hours)
+            mins = round(rem_secs / 60.0, precision)
+            if mins >= 60.0:
+                hours += 1
+                mins = 0.0
+            if hours < 24:
+                hr_unit = "hour" if hours == 1 else "hours"
+                min_unit = "minute" if (precision == 0 and mins == 1) else "minutes"
+                return f"{hours} {hr_unit} and {mins:.{precision}f} {min_unit}"
+
+        total_days, rem_secs = divmod(elapsed, 86400.0)
+        days = int(total_days)
+        total_hours, rem_secs = divmod(rem_secs, 3600.0)
+        hours = int(total_hours)
+        mins = round(rem_secs / 60.0, precision)
+        if mins >= 60.0:
+            hours += 1
+            mins = 0.0
+        if hours >= 24:
+            days += 1
+            hours = 0
+        day_unit = "day" if days == 1 else "days"
+        hr_unit = "hour" if hours == 1 else "hours"
+        min_unit = "minute" if (precision == 0 and mins == 1) else "minutes"
+        return f"{days} {day_unit}, {hours} {hr_unit}, and {mins:.{precision}f} {min_unit}"
+
     def _format_elapsed_msg(self) -> str:
-        """
-        Internal function which correctly formats a log message according to elapsed time units
-        """
-        unit = "seconds"
-        if self.elapsed >= 3600.0:
-            unit = "minutes"
-            hours = self.elapsed / 3600.0
-            minutes = hours % 60.0
-            hours = floor(hours)
-            log_message = (
-                f"{self.name} took {hours} hours and {minutes:.2f} {unit} to complete"
-            )
-        elif self.elapsed >= 60.0:
-            minutes = floor(self.elapsed / 60.0)
-            seconds = self.elapsed % 60.0
-            log_message = f"{self.name} took {minutes} minutes and {seconds:.2f} {unit} to complete"
-        elif self.elapsed < 0.1:
-            unit = "ms"
-            log_message = (
-                f"{self.name} took {self.elapsed * 1000.:.2f} {unit} to complete"
-            )
-        else:
-            log_message = f"{self.name} took {self.elapsed:.2f} {unit} to complete"
-        return log_message
+        """Format the completion log message according to elapsed time units."""
+        return (
+            f"{self.name} took "
+            f"{self.format_duration(self.elapsed, self.precision)} to complete"
+        )
 
     def stop(self) -> None:
         self._end_time = default_timer()
