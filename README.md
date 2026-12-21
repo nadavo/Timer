@@ -78,7 +78,6 @@ elapsed = t.stop()  # returns elapsed seconds as a float
 
 ### Running Tests
 ```bash
-PYTHONPATH=src python3 -m unittest discover -s tests -v
-# or with pytest:
-pytest
+pip install -e ".[dev]"
+pytest -v
 ```

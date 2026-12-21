@@ -15,6 +15,9 @@ setuptools.setup(
      package_dir={"": "src"},
      packages=setuptools.find_packages(where="src", exclude=["tests"]),
      python_requires='>=3.6',
+     extras_require={
+         "dev": ["pytest"],
+     },
      classifiers=[
          "Programming Language :: Python :: 3",
          "License :: OSI Approved :: MIT License",
