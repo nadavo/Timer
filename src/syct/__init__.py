@@ -1,2 +1,4 @@
-from .timer_module import Timer, timer
+from .core import Timer
+from .decorator import timer
+
 __all__ = ["Timer", "timer"]
