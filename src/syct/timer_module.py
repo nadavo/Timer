@@ -1,8 +1,9 @@
 import functools
+import inspect
 import logging
 from time import localtime, strftime
 from timeit import default_timer
-from typing import List, Optional
+from typing import Any, Callable, List, Optional, Union
 
 
 class Timer:
@@ -314,31 +315,72 @@ class Timer:
 
 
 def timer(
-    _args=None,
+    _func: Union[Callable[..., Any], str, None] = None,
     *,
     name: Optional[str] = None,
     logger: Optional[logging.Logger] = None,
     log_level: Optional[int] = logging.INFO,
+    silent: bool = False,
+    log_start: bool = True,
+    precision: int = 2,
+    time_format: str = Timer.DEFAULT_TIME_FORMAT,
 ):
     """
-    Timer decorator which utilizes a Timer object for timing a given function's runtime
+    Timer decorator which utilizes a Timer object for timing a synchronous
+    or asynchronous function's runtime.
     """
+    if isinstance(_func, str):
+        if name is not None:
+            raise TypeError(
+                "Cannot specify timer name both positionally and as a keyword argument"
+            )
+        name = _func
+        _func = None
+    elif _func is not None and not callable(_func):
+        raise TypeError(
+            f"@timer expected a callable or a name string, got {type(_func).__name__}"
+        )
 
-    def timer_decorator(func):
+    resolved_level = logging.INFO if log_level is None else log_level
+
+    def timer_decorator(func: Callable[..., Any]) -> Callable[..., Any]:
+        timer_name = getattr(func, "__name__", repr(func)) if name is None else name
+        is_async = inspect.iscoroutinefunction(func) or inspect.iscoroutinefunction(
+            getattr(func, "__call__", None)
+        )
+
+        if is_async:
+
+            @functools.wraps(func)
+            async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
+                async with Timer(
+                    name=timer_name,
+                    logger=logger,
+                    log_level=resolved_level,
+                    silent=silent,
+                    log_start=log_start,
+                    precision=precision,
+                    time_format=time_format,
+                ):
+                    return await func(*args, **kwargs)
+
+            return async_wrapper
+
         @functools.wraps(func)
-        def wrapper_timer(*args, **kwargs):
-            if name is None:
-                timer_name = func.__name__
-            else:
-                timer_name = name
-            timer_wrapper = Timer(name=timer_name, logger=logger, log_level=log_level)
-            func_ret_val = func(*args, **kwargs)
-            timer_wrapper.stop()
-            return func_ret_val
+        def wrapper_timer(*args: Any, **kwargs: Any) -> Any:
+            with Timer(
+                name=timer_name,
+                logger=logger,
+                log_level=resolved_level,
+                silent=silent,
+                log_start=log_start,
+                precision=precision,
+                time_format=time_format,
+            ):
+                return func(*args, **kwargs)
 
         return wrapper_timer
 
-    if _args is None:
+    if _func is None:
         return timer_decorator
-    else:
-        return timer_decorator(_args)
+    return timer_decorator(_func)
