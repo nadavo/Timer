@@ -14,7 +14,7 @@ setuptools.setup(
      url="https://github.com/nadavo/Timer.git",
      package_dir={"": "src"},
      packages=setuptools.find_packages(where="src", exclude=["tests"]),
-     python_requires='>=3',
+     python_requires='>=3.6',
      classifiers=[
          "Programming Language :: Python :: 3",
          "License :: OSI Approved :: MIT License",
