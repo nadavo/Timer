@@ -11,6 +11,7 @@ class Timer:
     """
 
     DEFAULT_TIME_FORMAT = "%H:%M:%S"
+    DEFAULT_LOGGER_NAME = "syct"
 
     def __init__(
         self,
@@ -19,14 +20,21 @@ class Timer:
         logger: Optional[logging.Logger] = None,
         *,
         precision: int = 2,
+        time_format: str = DEFAULT_TIME_FORMAT,
     ):
         if precision < 0:
             raise ValueError("precision must be non-negative")
 
         self.name = name
-        self.log_level = log_level
+        self.log_level = logging.INFO if log_level is None else log_level
         self.precision = precision
-        self.logger = self.init_logger(logger, log_level, name)
+        self.time_format = time_format
+        self.logger = self.init_logger(
+            logger=logger,
+            level=self.log_level,
+            name=self.DEFAULT_LOGGER_NAME,
+            time_format=self.time_format,
+        )
         self._start_time = self._start()
         self._end_time = None
         self.elapsed = None
@@ -120,25 +128,36 @@ class Timer:
     def init_logger(
         logger: Optional[logging.Logger] = None,
         level: int = logging.INFO,
-        name: str = __name__,
+        name: str = DEFAULT_LOGGER_NAME,
+        time_format: str = DEFAULT_TIME_FORMAT,
     ) -> logging.Logger:
-        if logger is None:
-            logger = logging.getLogger(name)
-            logger.setLevel(level)
-            if not logger.hasHandlers():
-                formatter = logging.Formatter(
-                    "{levelname} - {asctime} - {message}",
-                    datefmt=Timer.DEFAULT_TIME_FORMAT,
-                    style="{",
-                )
-                handler = logging.StreamHandler()
-                handler.setFormatter(formatter)
-                logger.addHandler(handler)
-        return logger
+        if logger is not None:
+            return logger
+
+        resolved_logger = logging.getLogger(name)
+        if resolved_logger.level == logging.NOTSET or level < resolved_logger.level:
+            resolved_logger.setLevel(level)
+
+        formatter = logging.Formatter(
+            "{levelname} - {asctime} - {message}",
+            datefmt=time_format,
+            style="{",
+        )
+        if not resolved_logger.handlers:
+            handler = logging.StreamHandler()
+            handler.setFormatter(formatter)
+            setattr(handler, "_syct_default", True)
+            resolved_logger.addHandler(handler)
+            resolved_logger.propagate = False
+        else:
+            for handler in resolved_logger.handlers:
+                if getattr(handler, "_syct_default", False):
+                    handler.setFormatter(formatter)
+        return resolved_logger
 
     @staticmethod
-    def get_default_timestamp() -> str:
-        return f"{strftime(Timer.DEFAULT_TIME_FORMAT, localtime(default_timer()))} -"
+    def get_default_timestamp(time_format: str = DEFAULT_TIME_FORMAT) -> str:
+        return f"{strftime(time_format, localtime())} -"
 
 
 def timer(
