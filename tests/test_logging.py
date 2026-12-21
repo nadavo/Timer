@@ -88,7 +88,7 @@ def test_get_default_timestamp_uses_wall_clock(monkeypatch: pytest.MonkeyPatch):
         calls.append(args)
         return time.struct_time((2026, 12, 21, 14, 30, 45, 0, 355, 0))
 
-    monkeypatch.setattr("syct.timer_module.localtime", fake_localtime)
+    monkeypatch.setattr("syct.logger.localtime", fake_localtime)
     ts = Timer.get_default_timestamp()
     assert calls == [()]
     assert ts == "14:30:45 -"

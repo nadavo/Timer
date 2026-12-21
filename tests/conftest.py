@@ -8,7 +8,7 @@ from syct import Timer
 
 
 class FakeClock:
-    """Deterministic monotonic clock for patching syct.timer_module.default_timer."""
+    """Deterministic monotonic clock for patching syct.core.default_timer."""
 
     def __init__(self, start: float = 1000.0):
         self.now = start
@@ -46,7 +46,7 @@ class LogCapture:
 @pytest.fixture
 def fake_clock(monkeypatch: pytest.MonkeyPatch) -> FakeClock:
     clock = FakeClock()
-    monkeypatch.setattr("syct.timer_module.default_timer", clock)
+    monkeypatch.setattr("syct.core.default_timer", clock)
     return clock
 
 
